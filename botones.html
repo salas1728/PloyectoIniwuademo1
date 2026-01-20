@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IniWua — Cuadrículas de Temas</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+  :root {
+    --azul-suave: #c8e9f7;
+    --azul-claro: #a5d8f3;
+    --azul-medio: #5aa9e6;
+    --azul-oscuro: #1d3c6a;
+    --texto: #052c3b;
+    --fondo: #eef9fd;
+  }
+
+  body {
+    font-family: 'Poppins', sans-serif;
+    margin: 0; padding: 20px;
+    background: var(--fondo);
+    color: var(--texto);
+    overflow-x: hidden;
+  }
+
+  h2 {
+    text-align: center;
+    margin-bottom: 10px;
+    color: var(--azul-oscuro);
+  }
+
+  h3 {
+    margin-top: 30px;
+    text-align: center;
+    color: var(--azul-medio);
+  }
+
+  #image-panel {
+    width: 100%; max-width: 900px; height: 400px;
+    margin: 20px auto;
+    border-radius: 20px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #b7e2fa, #d3f3ff);
+    display: flex; justify-content: center; align-items: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+  }
+
+  #image-panel img {
+   width: auto;
+    height: auto;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    max-width: 800px;
+    margin: 0 auto 20px auto;
+  }
+
+  .grid button {
+    background: var(--azul-oscuro);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+  }
+
+  .grid button:hover {
+    background: var(--azul-medio);
+    transform: translateY(-3px);
+  }
+
+  /* Chat box */
+  #chat-box {
+    max-width: 700px;
+    margin: 40px auto;
+    background: white;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.1);
+  }
+
+  .chat-messages {
+    max-height: 300px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .msg {
+    padding: 10px 14px;
+    border-radius: 14px;
+    max-width: 70%;
+    line-height: 1.3;
+    font-size: 0.95rem;
+  }
+
+  .bot {
+    background: var(--azul-medio);
+    color: white;
+    align-self: flex-start;
+  }
+
+  .user {
+    background: var(--azul-oscuro);
+    color: white;
+    align-self: flex-end;
+  }
+
+  .composer {
+    display: flex;
+    gap: 10px;
+  }
+
+  .composer input {
+    flex: 1;
+    padding: 10px;
+    border-radius: 20px;
+    border: 1px solid #ccc;
+    outline: none;
+  }
+
+  .composer button {
+    background: var(--azul-medio);
+    color: white;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .composer button:hover {
+    background: var(--azul-oscuro);
+  }
+
+  #bg-canvas {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    z-index: -1;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<h2>🌿 Aprende con imágenes — Ngigua</h2>
+
+<div id="image-panel">
+  <span style="font-weight:600; color:#1d3c6a;">Haz clic en un botón para ver la imagen</span>
+</div>
+
+<h3>🔧 Herramientas</h3>
+<div class="grid" id="grid-nature"></div>
+
+<h3>👥 Personas</h3>
+<div class="grid" id="grid-person"></div>
+
+<h3>🐾 Animales</h3>
+<div class="grid" id="grid-animals"></div>
+
+<h3>🌤 Cielo</h3>
+<div class="grid" id="grid-weather"></div>
+
+<!-- Chat local -->
+<div id="chat-box">
+  <div class="chat-messages" id="chat-messages">
+    <div class="msg bot">¡Hola! Soy IniWua. Puedo enseñarte palabras o hablar de las imágenes. Escribe algo 😄</div>
+  </div>
+  <div class="composer">
+    <input type="text" id="chat-input" placeholder="Escribe tu mensaje...">
+    <button id="chat-send">Enviar</button>
+  </div>
+</div>
+
+<script>
+// === GALERÍA ===
+const imagePanel = document.getElementById('image-panel');
+const themes = {
+  nature: [
+    {name:'Machete', img:'Captura de pantalla 2025-10-28 214716.png ' },
+    {name:'Martillo', img:'Captura de pantalla 2025-10-28 214724.png'},
+    {name:'Pala', img:'Captura de pantalla 2025-10-28 214733.png'},
+    {name:'Hacha', img:'Captura de pantalla 2025-10-28 214706.png'}
+  ],
+  person: [
+    {name:'Niño', img:'Captura de pantalla 2025-10-28 221503.png'},
+    {name:'Mujer', img:'Captura de pantalla 2025-10-28 221439.png'},
+    {name:'Hombre', img:'Captura de pantalla 2025-10-28 221422.png'},
+    {name:'Anciano', img:'Captura de pantalla 2025-10-28 221526.png'}
+  ],
+  animals: [
+    {name:'Perro', img:'Captura de pantalla 2025-10-24 092944.png'},
+    {name:'Gato', img:'Captura de pantalla 2025-10-24 092949.png'},
+    {name:'Gallina', img:'Captura de pantalla 2025-10-24 092955.png'},
+    {name:'Gallo', img:'Captura de pantalla 2025-10-24 093000.png'}
+  ],
+  weather: [
+    {name:'Sol', img:'Captura de pantalla 2025-10-23 225035.png'},
+    {name:'Luna', img:'Captura de pantalla 2025-10-24 092830.png'},
+    {name:'Estrellas', img:'Captura de pantalla 2025-10-24 092851.png'},
+    {name:'Nube', img:'Captura de pantalla 2025-10-24 092858.png'}
+  ]
+};
+
+function generateGrid(gridId, items){
+  const container = document.getElementById(gridId);
+  items.forEach(item=>{
+    const btn = document.createElement('button');
+    btn.textContent = item.name;
+    btn.onclick = ()=>{
+      const img = document.createElement('img');
+      img.src = item.img;
+      img.alt = item.name;
+      imagePanel.innerHTML = '';
+      imagePanel.appendChild(img);
+      requestAnimationFrame(()=>img.style.opacity = 1);
+    };
+    container.appendChild(btn);
+  });
+}
+
+generateGrid('grid-nature', themes.nature);
+generateGrid('grid-person', themes.person);
+generateGrid('grid-animals', themes.animals);
+generateGrid('grid-weather', themes.weather);
+
+// === CHAT LOCAL (IA sin Internet) ===
+const chatBox = document.getElementById('chat-messages');
+const input = document.getElementById('chat-input');
+const sendBtn = document.getElementById('chat-send');
+
+function appendMsg(text, type){
+  const div = document.createElement('div');
+  div.className = 'msg ' + type;
+  div.textContent = text;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+// Simulación IA local (offline)
+function localAIResponse(msg){
+  msg = msg.toLowerCase();
+  if(msg.includes('hola')) return '¡Hola! ¿Qué tema te gustaría aprender hoy? 😊';
+  if(msg.includes('animal')) return 'Tenemos imágenes de perros, gatos, gallinas y gallos 🐕🐈🐓';
+  if(msg.includes('persona')) return 'Puedes ver imágenes de niño, mujer, hombre y anciano 👩‍🦳👨‍🦱';
+  if(msg.includes('herramienta')) return 'Puedes explorar machete, martillo, pala o hacha 🔧';
+  if(msg.includes('cielo')) return 'Hay imágenes del sol, la luna, las estrellas y las nubes ☀️🌙⭐';
+  if(msg.includes('gracias')) return '¡De nada! Me alegra ayudarte 🌸';
+  return 'No estoy seguro, pero puedo mostrarte imágenes o enseñarte palabras 😄';
+}
+
+sendBtn.addEventListener('click', ()=>{
+  const text = input.value.trim();
+  if(!text) return;
+  appendMsg(text, 'user');
+  input.value = '';
+  setTimeout(()=>appendMsg(localAIResponse(text), 'bot'), 400);
+});
+
+input.addEventListener('keydown', e=>{
+  if(e.key==='Enter') sendBtn.click();
+});
+
+// === CANVAS FONDO ANIMADO ===
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', ()=>{ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; });
+
+const bubbles = Array.from({length:40}).map(()=>({
+  x: Math.random()*W,
+  y: Math.random()*H,
+  r: 5 + Math.random()*10,
+  v: 0.3 + Math.random()*0.7,
+  a: 0.4 + Math.random()*0.6
+}));
+
+function drawBubbles(){
+  ctx.fillStyle = 'rgba(210,240,255,0.6)';
+  ctx.fillRect(0,0,W,H);
+  bubbles.forEach(b=>{
+    ctx.beginPath();
+    ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(100,180,255,${b.a})`;
+    ctx.fill();
+    b.y -= b.v;
+    if(b.y < -b.r){ b.y = H + b.r; b.x = Math.random()*W; }
+  });
+  requestAnimationFrame(drawBubbles);
+}
+drawBubbles();
+</script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>IniWua — Jaguar Expresivo (Azul)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+  :root{
+    --bg-1: #eaf6ff;
+    --bg-2: #d7eefc;
+    --card: #ffffffdd;
+    --accent: #4a90e2;
+    --accent-2: #6fb3ff;
+    --text: #073957;
+    --chip-bg: rgba(74,144,226,0.12);
+    --success: #2ea44f;
+    --danger: #e85d5d;
+    --radius: 16px;
+    --shadow: 0 10px 30px rgba(3,30,60,0.12);
+  }
+
+  html,body{ height:100%; margin:0; font-family: Poppins, sans-serif; color:var(--text); background: linear-gradient(180deg,var(--bg-1),var(--bg-2)); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+
+  /* layout */
+  .center{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+
+  .game-container{
+    width:380px;
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow: var(--shadow);
+    position:relative;
+    overflow:hidden;
+  }
+
+  h2{ margin:0 0 12px 0; font-size:1.15rem; text-align:center; color:var(--accent); }
+
+  .hud{ display:flex; justify-content:space-between; gap:8px; margin-bottom:12px; }
+  .chip{ background:var(--chip-bg); padding:6px 12px; border-radius:999px; font-weight:600; color:var(--text); font-size:0.95rem; display:inline-flex; align-items:center; gap:6px; }
+
+  #palabraJuego{ font-weight:700; margin:12px 0; font-size:18px; text-align:center; color:var(--text); min-height:28px; }
+
+  .controls{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:10px; }
+  .main-button{
+    padding:8px 12px;
+    border-radius:12px;
+    border:none;
+    background: linear-gradient(90deg,var(--accent),var(--accent-2));
+    color:white;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow: 0 6px 12px rgba(74,144,226,0.12);
+    transition: transform .14s ease, opacity .14s;
+    font-size:0.92rem;
+  }
+  .main-button:active{ transform: translateY(1px); }
+  .main-button:disabled{ opacity:0.5; cursor:default; transform:none; box-shadow:none; }
+
+  #feedback{ margin-top:12px; font-weight:600; min-height:44px; text-align:center; color:var(--text); }
+
+  /* jaguar */
+  .jaguar{ width:130px; height:130px; margin:10px auto; position:relative; }
+  svg{ width:100%; height:100%; display:block; }
+  .eye-left, .eye-right{ transition: transform .2s cubic-bezier(.2,.8,.2,1); transform-origin:center; }
+  .mouth{ transition: d .18s linear; stroke-linecap:round; stroke-linejoin:round; }
+
+  .x-fail{ position:absolute; top:-6px; left:calc(50% - 16px); font-size:32px; color:var(--danger); display:none; pointer-events:none; }
+
+  /* input */
+  #inputContainer{ display:flex; gap:6px; justify-content:center; align-items:center; margin-top:10px; }
+  #textoInput{ padding:8px 10px; border-radius:10px; border:1px solid #cfe8ff; width:66%; outline:none; font-size:0.95rem; }
+  #btnEnviarInput{ padding:8px 10px; border-radius:10px; border:none; background:var(--accent); color:#fff; cursor:pointer; font-weight:700; }
+
+  /* small helpers */
+  .small{ font-size:0.88rem; opacity:0.9; }
+  .hint{ color:#235b8a; font-weight:600; font-size:0.95rem; }
+
+  /* responsive */
+  @media (max-width:420px){
+    .game-container{ width:96%; padding:14px; }
+  }
+
+  /* Canvas overlay sits behind card (we position its container in HTML) */
+</style>
+</head>
+<body>
+  <!-- Canvas wrapper (full screen, behind everything) -->
+  <canvas id="bg-canvas" style="position:fixed; inset:0; z-index:-1;"></canvas>
+
+  <div class="center">
+    <div class="game-container" role="application" aria-label="Jaguar expresivo — juego de palabras">
+      <h2>🎮 Modo Juego — Jugar Expresivamente</h2>
+
+      <div class="hud">
+        <div class="chip">❤ Vidas: <span id="vidas">3</span></div>
+        <div class="chip">⭐ Puntos: <span id="puntos">0</span></div>
+      </div>
+
+      <div id="palabraJuego">Pulsa “Comenzar” para iniciar.</div>
+
+      <div class="jaguar" id="jaguar" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+          <!-- cabeza -->
+          <circle cx="50" cy="50" r="45" fill="#f7d6a0" stroke="#b07a39" stroke-width="1.5"/>
+          <!-- manchas decorativas -->
+          <ellipse cx="30" cy="30" rx="6" ry="4" fill="#b07a39" opacity="0.9"/>
+          <ellipse cx="70" cy="34" rx="5" ry="3" fill="#b07a39" opacity="0.9"/>
+          <!-- ojos -->
+          <ellipse class="eye-left" cx="35" cy="40" rx="6" ry="6" fill="#081016"/>
+          <ellipse class="eye-right" cx="65" cy="40" rx="6" ry="6" fill="#081016"/>
+          <!-- mouth path will be updated via JS -->
+          <path id="mouthPath" class="mouth" d="M35,70 Q50,60 65,70" stroke="#081016" stroke-width="3" fill="transparent"/>
+        </svg>
+        <div class="x-fail" id="xFail">✖</div>
+      </div>
+
+      <div class="controls" role="toolbar" aria-label="Controles del juego">
+        <button class="main-button" id="btnComenzarJuego">▶️ Comenzar</button>
+        <button class="main-button" id="btnPracticarJuego" disabled>🎙 Pronunciar</button>
+        <button class="main-button" id="btnEscribirJuego" disabled>✍ Escribir</button>
+        <button class="main-button" id="btnPronunciarJuego" disabled>🔊 Pronunciacion</button>
+      </div>
+
+      <div id="inputContainer" style="margin-top:12px; display:none;">
+        <input type="text" id="textoInput" placeholder="Escribe la palabra aquí" autocomplete="off" />
+        <button id="btnEnviarInput">✔ Enviar</button>
+      </div>
+
+      <div id="feedback" class="small"></div>
+      <div id="hint" class="hint" style="display:none; margin-top:8px;"></div>
+    </div>
+  </div>
+
+<script>
+/* ===========================
+   Diccionario (Ngigua ~ Español)
+   =========================== */
+const diccionario = {
+  "hola":"káni","adiós":"tsaní","gracias":"tatsí","amarillo":"tsáni","blanco":"nají","negro":"kúni",
+  "rojo":"nixá","verde":"tsóná","azul":"táni","mamá":"nana","papá":"tata","agua":"há","fuego":"tsí",
+  "sol":"tsiú","luna":"nátsi","uno":"túni","dos":"tá","tres":"túnu","cuatro":"tóho","cinco":"tóko",
+  "perro":"nixi","gato":"kichi","pájaro":"tsiwi","vaca":"waká","caballo":"káyo","buenos días":"káni tsiú",
+  "buenas noches":"káni nátsi","¿cómo estás?":"natsí tsó?","estoy bien":"nátsi kó","hasta luego":"tsaní tsiú"
+};
+
+/* ===========================
+   Estado del juego y nodos
+   =========================== */
+let vidas = 3, puntos = 0, palabraActual = '';
+const vidasNode = document.getElementById('vidas');
+const puntosNode = document.getElementById('puntos');
+const palabraNode = document.getElementById('palabraJuego');
+const feedback = document.getElementById('feedback');
+const hintNode = document.getElementById('hint');
+const jaguar = document.getElementById('jaguar');
+const xFail = document.getElementById('xFail');
+const inputContainer = document.getElementById('inputContainer');
+const textoInput = document.getElementById('textoInput');
+const mouthPath = document.getElementById('mouthPath');
+
+const btnComenzar = document.getElementById('btnComenzarJuego');
+const btnPracticar = document.getElementById('btnPracticarJuego');
+const btnEscribir = document.getElementById('btnEscribirJuego');
+const btnPronunciar = document.getElementById('btnPronunciarJuego');
+const btnEnviarInput = document.getElementById('btnEnviarInput');
+
+/* actualizar HUD */
+function updateHud(){ vidasNode.textContent = vidas; puntosNode.textContent = puntos; }
+
+/* nuevas expresiones del jaguar (cambiar d de path) */
+function setNeutral(){
+  mouthPath.setAttribute('d','M35,70 Q50,60 65,70');
+  xFail.style.display = 'none';
+  document.querySelectorAll('.eye-left, .eye-right').forEach(e => e.setAttribute('transform',''));
+}
+function showFeliz(){
+  mouthPath.setAttribute('d','M35,70 Q50,90 65,70'); // sonrisa amplia
+  document.querySelectorAll('.eye-left, .eye-right').forEach(e => e.setAttribute('transform','scale(1,0.9)'));
+  setTimeout(setNeutral,900);
+}
+function showTriste(){
+  mouthPath.setAttribute('d','M35,80 Q50,60 65,80'); // ceño
+  document.querySelectorAll('.eye-left, .eye-right').forEach(e => e.setAttribute('transform','rotate(20 35 40)'));
+  xFail.style.display = 'block';
+  setTimeout(setNeutral,900);
+}
+
+/* reiniciar juego entero */
+function resetGame(){
+  vidas = 3; puntos = 0;
+  updateHud();
+  feedback.textContent = '';
+  hintNode.style.display = 'none';
+  enableActionButtons(false);
+}
+
+/* activar/desactivar botones de acción */
+function enableActionButtons(enabled){
+  btnPracticar.disabled = !enabled;
+  btnEscribir.disabled = !enabled;
+  btnPronunciar.disabled = !enabled;
+}
+
+/* nueva ronda: seleccionar palabra aleatoria */
+function nuevaRonda(){
+  const palabras = Object.keys(diccionario);
+  palabraActual = palabras[Math.floor(Math.random() * palabras.length)];
+  palabraNode.textContent = `Palabra: "${palabraActual}"`;
+  feedback.textContent = '';
+  hintNode.style.display = 'none';
+  setNeutral();
+  inputContainer.style.display = 'none';
+  textoInput.value = '';
+  enableActionButtons(true);
+}
+
+/* botón comenzar */
+btnComenzar.addEventListener('click', ()=>{
+  resetGame();
+  nuevaRonda();
+});
+
+/* === Voz: Reconocimiento (si está disponible) === */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let recognition = null;
+if(SpeechRecognition){
+  recognition = new SpeechRecognition();
+  recognition.lang = "es-MX";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.addEventListener('result', (e)=>{
+    const texto = e.results[0][0].transcript.toLowerCase().trim();
+    evaluarRespuesta(texto);
+  });
+  recognition.addEventListener('error', (ev)=> {
+    feedback.textContent = '⚠ Error de reconocimiento: ' + (ev.error || 'desconocido');
+  });
+} else {
+  // no reconocimiento disponible
+}
+
+/* botón practicar (voz) */
+btnPracticar.addEventListener('click', ()=>{
+  if(!recognition){
+    feedback.textContent = 'Tu navegador no soporta reconocimiento de voz.';
+    return;
+  }
+  feedback.textContent = '🎧 Escuchando... Di la pronunciación en Ngigua.';
+  setNeutral();
+  recognition.start();
+});
+
+/* botón escribir */
+btnEscribir.addEventListener('click', ()=>{
+  feedback.textContent = '✍ Escribe la palabra en Ngigua y pulsa Enviar.';
+  inputContainer.style.display = 'flex';
+  setNeutral();
+  textoInput.focus();
+});
+
+/* enviar texto escrito */
+btnEnviarInput.addEventListener('click', ()=>{
+  const texto = textoInput.value.trim().toLowerCase();
+  if(!texto){ feedback.textContent = 'Escribe algo antes de enviar.'; return; }
+  evaluarRespuesta(texto);
+});
+
+/* permitir Enter para envío */
+textoInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') btnEnviarInput.click();
+});
+
+/* botón pronunciar: TTS local (SpeechSynthesis) */
+btnPronunciar.addEventListener('click', ()=>{
+  const pron = diccionario[palabraActual];
+  if(!pron){ feedback.textContent = 'No hay pronunciación disponible.'; return; }
+  feedback.textContent = `🔊 Pronunciación de "${palabraActual}": ${pron}`;
+  // hablar con SpeechSynthesis (funciona sin backend)
+  const ut = new SpeechSynthesisUtterance(pron);
+  ut.lang = 'es-MX';
+  // pequeño ajuste de voz: usar la primera disponible
+  const voices = speechSynthesis.getVoices();
+  if(voices && voices.length) ut.voice = voices[0];
+  ut.rate = 0.95;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(ut);
+  setNeutral();
+});
+
+/* === Evaluación: compara la respuesta con la esperada === */
+function evaluarRespuesta(texto){
+  feedback.textContent = '';
+  hintNode.style.display = 'none';
+
+  const esperado = diccionario[palabraActual];
+  if(!esperado){
+    feedback.textContent = 'Error interno: palabra sin pronunciación.';
+    return;
+  }
+
+  const resultado = comparableMatch(texto, esperado);
+
+  if(resultado === 'good'){
+    puntos += 10;
+    updateHud();
+    feedback.textContent = '✅ ¡Correcto! +10 puntos';
+    showFeliz();
+    // breve pausa y nueva ronda
+    setTimeout(nuevaRonda, 1000);
+  } else if(resultado === 'close'){
+    // pista: IA local sugiere corrección
+    feedback.textContent = '⚠ Casi correcto — intenta de nuevo o pide pista.';
+    const suger = suggestAlternatives(texto, esperado);
+    hintNode.innerHTML = 'Pista: ' + suger;
+    hintNode.style.display = 'block';
+    showTriste();
+    // no restar vida inmediatamente; usuario puede intentar de nuevo
+  } else {
+    // incorrecto
+    vidas -= 1;
+    updateHud();
+    feedback.textContent = '❌ Incorrecto. -1 vida';
+    showTriste();
+    // mostrar sugerencia AI local
+    const suger = suggestAlternatives(texto, esperado);
+    hintNode.innerHTML = 'Sugerencia: ' + suger;
+    hintNode.style.display = 'block';
+    if(vidas <= 0){
+      feedback.innerHTML = `💀 Fin del juego. Puntuación final: ${puntos}. Pulsa "Comenzar" para reiniciar.`;
+      enableActionButtons(false);
+      inputContainer.style.display = 'none';
+      palabraNode.textContent = 'Juego terminado';
+    } else {
+      // nueva ronda breve
+      setTimeout(nuevaRonda, 1000);
+    }
+  }
+}
+
+/* ===========================
+   Funciones de comparación (offline)
+   =========================== */
+
+/* Normalización: quitar acentos y caracteres no alfanuméricos salvo signos importantes */
+function norm(s){
+  if(!s) return '';
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\s¿?¡!]/g,'').toLowerCase().trim();
+}
+
+/* Levenshtein: distancia */
+function levenshtein(a,b){
+  const A = a.split(''), B = b.split('');
+  const n = A.length, m = B.length;
+  if(n === 0) return m;
+  if(m === 0) return n;
+  let prev = new Array(m+1).fill(0).map((_,i) => i);
+  for(let i=1;i<=n;i++){
+    let cur = [i];
+    for(let j=1;j<=m;j++){
+      const cost = A[i-1] === B[j-1] ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[m];
+}
+
+/* comparableMatch: 'good' | 'close' | 'bad' */
+function comparableMatch(recog, esperado){
+  const r = norm(recog);
+  const e = norm(esperado);
+  if(!e) return 'bad';
+  if(r === e) return 'good';
+  // token similarity
+  if(r.includes(e) || e.includes(r)) return 'close';
+  // subsequence root
+  const root = e.slice(0, Math.max(2, Math.floor(e.length * 0.5)));
+  if(r.includes(root) || e.includes(root)) return 'close';
+  // Levenshtein threshold
+  const dist = levenshtein(r, e);
+  if(dist <= Math.max(1, Math.floor(e.length * 0.25))) return 'close';
+  return 'bad';
+}
+
+/* suggestAlternatives: IA local que sugiere una explicación/pista */
+function suggestAlternatives(recog, esperado){
+  const r = norm(recog);
+  const e = norm(esperado);
+  // si es muy cercano, mostrar la respuesta correcta y decir diferencia mínima
+  const dist = levenshtein(r, e);
+  if(dist === 0) return `Exacto: ${esperado}.`;
+  if(dist <= 2) return `Muy cerca — la pronunciación correcta es "${esperado}". Fíjate en acentos y vocales largas.`;
+  // si contiene consonantes comunes, sugerir atención a sílabas
+  const sylHint = syllableHint(e);
+  return `La pronunciación correcta es "${esperado}". ${sylHint}`;
+}
+
+/* syllableHint: desglosa sílabas simples como pista */
+function syllableHint(word){
+  // separación muy básica por vocales (heurística)
+  const vowels = /[aeiouáéíóúü]/i;
+  const parts = [];
+  let cur = '';
+  for(let ch of word){
+    cur += ch;
+    if(vowels.test(ch)) { parts.push(cur); cur=''; }
+  }
+  if(cur) parts.push(cur);
+  if(parts.length <= 1) return 'Escucha y repite con atención las vocales accentuadas.';
+  return 'Divide en sílabas aproximadas: ' + parts.join(' - ');
+}
+
+/* ===========================
+   Canvas de fondo: olas y burbujas
+   =========================== */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = innerWidth;
+let H = canvas.height = innerHeight;
+window.addEventListener('resize', () => { W = canvas.width = innerWidth; H = canvas.height = innerHeight; });
+
+const bubbles = Array.from({length: 30}).map(()=>({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  r: 4 + Math.random()*14,
+  v: 0.2 + Math.random()*0.8,
+  a: 0.05 + Math.random()*0.35
+}));
+
+function drawBackground(){
+  // gradient sky
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#e8f9ff');
+  g.addColorStop(1, '#d7eefc');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  // subtle waves at bottom
+  drawWaves();
+
+  // bubbles
+  for(let b of bubbles){
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(110,170,255,${b.a})`;
+    ctx.fill();
+    b.y -= b.v;
+    b.x += Math.sin(b.y / 40) * 0.3;
+    if(b.y < -30){ b.y = H + 30; b.x = Math.random()*W; }
+  }
+  requestAnimationFrame(drawBackground);
+}
+
+function drawWaves(){
+  const waveH = 80;
+  const baseY = H - 30;
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  ctx.fillStyle = '#6fb3ff';
+  ctx.beginPath();
+  ctx.moveTo(0, baseY);
+  for(let x=0;x<=W;x+=20){
+    const y = baseY + Math.sin((x + Date.now()/100) / 60) * 12 + Math.cos((x + Date.now()/200)/40)*6;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+drawBackground();
+
+/* Inicializar estado */
+resetGame();
+setNeutral();
+
+/* Accessibility: announce feedback (screen readers) */
+function announce(text){
+  // live region for SR
+  let region = document.getElementById('sr-region');
+  if(!region){
+    region = document.createElement('div');
+    region.id = 'sr-region';
+    region.setAttribute('aria-live','polite');
+    region.setAttribute('aria-atomic','true');
+    region.style.position = 'absolute';
+    region.style.left = '-9999px';
+    document.body.appendChild(region);
+  }
+  region.textContent = text;
+}
+
+/* Hook a feedback updates para SR */
+const originalFeedbackSetter = Object.getOwnPropertyDescriptor(Element.prototype, 'textContent');
+/* Not overriding; instead call announce when we set feedback text */
+const obs = new MutationObserver((mut) => {
+  for(const m of mut){
+    if(m.target && m.target.id === 'feedback') announce(m.target.textContent || '');
+  }
+});
+obs.observe(feedback, { childList:true, subtree:true, characterData:true, attributes:false });
+
+/* === Evaluación: compara la respuesta con la esperada === */
+function evaluarRespuesta(texto){
+  feedback.textContent = '';
+  hintNode.style.display = 'none';
+
+  const esperado = diccionario[palabraActual];
+  if(!esperado){
+    feedback.textContent = 'Error interno: palabra sin pronunciación.';
+    return;
+  }
+
+  const resultado = comparableMatch(texto, esperado);
+
+  if(resultado === 'good'){
+    puntos += 10;
+    updateHud();
+    feedback.textContent = '✅ ¡Correcto! +10 puntos';
+    showFeliz();
+    setTimeout(nuevaRonda, 1000);
+  } 
+  else if(resultado === 'close'){
+    // Ahora también pierde vida si es “casi correcto”
+    vidas -= 1;
+    updateHud();
+    feedback.textContent = '⚠ Casi correcto — pierdes una vida (-1).';
+    const suger = suggestAlternatives(texto, esperado);
+    hintNode.innerHTML = 'Pista: ' + suger;
+    hintNode.style.display = 'block';
+    showTriste();
+
+    if(vidas <= 0){
+      feedback.innerHTML = `💀 Fin del juego. Puntuación final: ${puntos}. Pulsa "Comenzar" para reiniciar.`;
+      enableActionButtons(false);
+      inputContainer.style.display = 'none';
+      palabraNode.textContent = 'Juego terminado';
+      return;
+    }
+
+    // Espera y cambia de palabra
+    setTimeout(nuevaRonda, 1200);
+  } 
+  else {
+    // Incorrecto total
+    vidas -= 1;
+    updateHud();
+    feedback.textContent = '❌ Incorrecto. -1 vida';
+    showTriste();
+    const suger = suggestAlternatives(texto, esperado);
+    hintNode.innerHTML = 'Sugerencia: ' + suger;
+    hintNode.style.display = 'block';
+
+    if(vidas <= 0){
+      feedback.innerHTML = `💀 Fin del juego. Puntuación final: ${puntos}. Pulsa "Comenzar" para reiniciar.`;
+      enableActionButtons(false);
+      inputContainer.style.display = 'none';
+      palabraNode.textContent = 'Juego terminado';
+    } else {
+      setTimeout(nuevaRonda, 1200);
+    }
+  }
+}
+
+</script>
+</body>
+</html>
